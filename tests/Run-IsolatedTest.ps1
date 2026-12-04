@@ -6,7 +6,8 @@ param(
     [string]$Ffmpeg,
     [switch]$RequireBrowserDocks,
     [switch]$InstalledRelease,
-    [switch]$PreinstalledPlugin
+    [switch]$PreinstalledPlugin,
+    [switch]$CheckCompactLabels
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,11 +45,13 @@ foreach ($name in $moduleNames) {
 
 $profile = Join-Path $config 'basic/profiles/DSK Test'
 $null = New-Item -ItemType Directory -Path $profile -Force
-@'
+$testLanguage = if ($CheckCompactLabels) { 'ko-KR' } else { 'en-US' }
+@"
 [General]
 FirstRun=true
 LastVersion=553648128
 EnableAutoUpdates=false
+Language=$testLanguage
 [Basic]
 Profile=DSK Test
 ProfileDir=DSK Test
@@ -58,7 +61,7 @@ SceneCollectionFile=Untitled
 PreviewProgramMode=false
 WarnBeforeStartingStream=false
 WarnBeforeStoppingStream=false
-'@ | Set-Content -LiteralPath (Join-Path $config 'user.ini') -Encoding utf8
+"@ | Set-Content -LiteralPath (Join-Path $config 'user.ini') -Encoding utf8
 @'
 [General]
 Name=DSK Test
@@ -79,6 +82,8 @@ RecFormat2=mkv
 $env:DSK_TEST_MODE = $Mode
 $env:DSK_TEST_RESULT = Join-Path $resultsPath 'probe.txt'
 $env:DSK_TEST_RECORDINGS = $resultsPath
+if ($CheckCompactLabels) { $env:DSK_TEST_COMPACT_LABELS = '1' }
+else { Remove-Item Env:DSK_TEST_COMPACT_LABELS -ErrorAction SilentlyContinue }
 if ($RequireBrowserDocks) { $env:DSK_TEST_BROWSER_DOCKS = '1' }
 else { Remove-Item Env:DSK_TEST_BROWSER_DOCKS -ErrorAction SilentlyContinue }
 $process = Start-Process -FilePath $obsExe -ArgumentList '--portable','--multi','--disable-updater','--disable-shutdown-check','--disable-missing-files-check' -WorkingDirectory (Split-Path -Parent $obsExe) -WindowStyle Hidden -PassThru

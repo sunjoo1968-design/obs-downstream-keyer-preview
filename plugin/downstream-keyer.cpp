@@ -156,6 +156,7 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 	previewLayout->addWidget(removeFromProgramButton);
 	cancelPreviewButton = new QPushButton(QT_UTF8(obs_module_text("CancelDskPreview")), this);
 	cancelPreviewButton->setObjectName(QStringLiteral("cancelDskPreview"));
+	cancelPreviewButton->setToolTip(QT_UTF8(obs_module_text("CancelDskPreviewTooltip")));
 	previewLayout->addWidget(cancelPreviewButton);
 
 	layout->addLayout(previewLayout);

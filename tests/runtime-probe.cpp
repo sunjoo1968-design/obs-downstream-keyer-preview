@@ -306,6 +306,20 @@ void Prepare()
 	cancel = preview->parentWidget()->findChild<QPushButton *>("cancelDskPreview");
 	if (!Expect(list && take && (mode == "original" || (cancel && removeFromProgram)), "DSK controls missing"))
 		return;
+	if (qEnvironmentVariableIsSet("DSK_TEST_COMPACT_LABELS")) {
+		if (!Expect(take->text() == QStringLiteral("Take") && removeFromProgram->text() == QStringLiteral("Off") &&
+				cancel->text() == QStringLiteral("Cancel") && !cancel->toolTip().isEmpty(),
+			    "expected Take, Off, Cancel with help text"))
+			return;
+		const int current = removeFromProgram->sizeHint().width() + cancel->sizeHint().width();
+		removeFromProgram->setText(QStringLiteral("DSK \uB0B4\uB9AC\uAE30"));
+		cancel->setText(QStringLiteral("\uBBF8\uB9AC\uBCF4\uAE30 \uCDE8\uC18C"));
+		const int previous = removeFromProgram->sizeHint().width() + cancel->sizeHint().width();
+		removeFromProgram->setText(QStringLiteral("Off"));
+		cancel->setText(QStringLiteral("Cancel"));
+		Report(QString("PASS compact labels: Take, Off, Cancel; button size hints %1 -> %2 px")
+			       .arg(previous).arg(current).toUtf8().constData());
+	}
 
 	obs_video_info video{};
 	obs_get_video_info(&video);
