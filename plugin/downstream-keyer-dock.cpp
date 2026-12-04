@@ -3,6 +3,7 @@
 #include "name-dialog.hpp"
 #include "obs.hpp"
 #include "obs-websocket-api.h"
+#include "preview-renderer.hpp"
 #include "version.h"
 #include <obs-module.h>
 #include <QMainWindow>
@@ -245,6 +246,7 @@ static void frontend_save_load(obs_data_t *save_data, bool saving, void *data)
 bool obs_module_load()
 {
 	blog(LOG_INFO, "[Downstream Keyer] loaded version %s", PROJECT_VERSION);
+	DskPreview::Start();
 	obs_register_source(&output_source_info);
 
 	const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
@@ -290,6 +292,7 @@ void obs_module_post_load(void)
 
 void obs_module_unload()
 {
+	DskPreview::Stop();
 	obs_frontend_remove_event_callback(frontend_event, nullptr);
 	obs_frontend_remove_save_callback(frontend_save_load, nullptr);
 	_dsks.clear();
@@ -340,11 +343,14 @@ void DownstreamKeyerDock::frontend_event(enum obs_frontend_event event, void *da
 			downstreamKeyerDock->AddDefaultKeyer();
 		}
 	} else if (event == OBS_FRONTEND_EVENT_EXIT) {
+		DskPreview::Stop();
 		downstreamKeyerDock->ClearKeyers();
 	} else if (event == OBS_FRONTEND_EVENT_SCENE_CHANGED) {
 		QMetaObject::invokeMethod(downstreamKeyerDock, "SceneChanged", Qt::QueuedConnection);
 	} else if (event == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED || event == OBS_FRONTEND_EVENT_STUDIO_MODE_DISABLED ||
 		   event == OBS_FRONTEND_EVENT_FINISHED_LOADING || event == OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED) {
+		if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING && !downstreamKeyerDock->tabs->count())
+			downstreamKeyerDock->AddDefaultKeyer();
 		QMetaObject::invokeMethod(downstreamKeyerDock, "UpdatePreviewControls", Qt::QueuedConnection);
 	} else if (event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
 		downstreamKeyerDock->closing = true;
@@ -403,6 +409,7 @@ DownstreamKeyerDock::DownstreamKeyerDock(QWidget *parent, int oc, obs_view_t *v,
 	auto l = new QVBoxLayout;
 	l->setContentsMargins(0, 0, 0, 0);
 	l->addWidget(tabs);
+	l->addWidget(new QLabel(QStringLiteral("SunjooAn · %1").arg(QString::fromUtf8(PROJECT_VERSION)), this));
 	setLayout(l);
 
 	obs_frontend_add_save_callback(frontend_save_load, this);

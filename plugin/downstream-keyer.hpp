@@ -40,6 +40,8 @@ private:
 	QToolBar *scenesToolbar;
 	QCheckBox *previewBeforeTake;
 	QPushButton *takeButton;
+	QPushButton *removeFromProgramButton;
+	QPushButton *cancelPreviewButton;
 	QString appliedSceneName;
 	bool previewModeActive = false;
 	uint32_t transitionDuration;

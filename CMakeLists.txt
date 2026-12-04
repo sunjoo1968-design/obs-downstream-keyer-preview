@@ -1,72 +1,67 @@
-# --- Detect if the plugin is build out of tree or not ---
-if(CMAKE_PROJECT_NAME STREQUAL "obs-studio")
-  set(BUILD_OUT_OF_TREE OFF)
-else()
-  set(BUILD_OUT_OF_TREE ON)
-  cmake_minimum_required(VERSION 3.16...3.26)
-endif()
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
+cmake_minimum_required(VERSION 3.28)
+project(downstream-keyer-preview LANGUAGES C CXX)
 
-project(${_name} VERSION ${_version})
-
-include(compilerconfig)
-include(defaults)
-include(helpers)
-
-add_library(${PROJECT_NAME} MODULE)
-
-target_link_libraries(${PROJECT_NAME} PRIVATE OBS::libobs)
-
-if(BUILD_OUT_OF_TREE)
-  find_package(libobs REQUIRED)
-  find_package(obs-frontend-api REQUIRED)
-  target_link_libraries(${PROJECT_NAME} PRIVATE OBS::obs-frontend-api)
-else()
-  target_link_libraries(${PROJECT_NAME} PRIVATE OBS::frontend-api)
+if(NOT WIN32)
+  message(FATAL_ERROR "This build targets OBS on Windows.")
 endif()
 
-find_package(Qt6 COMPONENTS Widgets Core)
-if(BUILD_OUT_OF_TREE)
-  if(OS_LINUX OR OS_FREEBSD OR OS_OPENBSD)
-    find_package(Qt6 REQUIRED Gui)
+set(OBS_SOURCE_DIR "" CACHE PATH "Source tree matching the target OBS executable")
+set(OBS_IMPORT_DIR "" CACHE PATH "Import libraries from the target OBS version")
+set(OBS_STOCK_EXECUTABLE "" CACHE FILEPATH "Official OBS executable verified against the frontend headers")
+set(DSK_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugin" CACHE PATH "Downstream Keyer source tree")
+set(DSK_VERSION "1.0.2" CACHE STRING "Version shown in the Downstream Keyer dock")
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+foreach(name obs obs-frontend-api)
+  add_library(${name} SHARED IMPORTED)
+  set_target_properties(${name} PROPERTIES IMPORTED_IMPLIB "${OBS_IMPORT_DIR}/${name}.lib")
+endforeach()
+
+set(OBS_RELEASE_CANDIDATE 0)
+set(OBS_BETA 0)
+configure_file("${OBS_SOURCE_DIR}/libobs/obsconfig.h.in" "${CMAKE_CURRENT_BINARY_DIR}/generated/obsconfig.h")
+set(PROJECT_VERSION "${DSK_VERSION}")
+configure_file("${DSK_SOURCE_DIR}/version.h.in" "${CMAKE_CURRENT_BINARY_DIR}/generated/version.h")
+
+add_library(downstream-keyer MODULE)
+target_sources(downstream-keyer PRIVATE
+  "${DSK_SOURCE_DIR}/downstream-keyer.cpp"
+  "${DSK_SOURCE_DIR}/downstream-keyer.hpp"
+  "${DSK_SOURCE_DIR}/downstream-keyer-dock.cpp"
+  "${DSK_SOURCE_DIR}/downstream-keyer-dock.hpp"
+  "${DSK_SOURCE_DIR}/name-dialog.cpp"
+  "${DSK_SOURCE_DIR}/name-dialog.hpp"
+  "${DSK_SOURCE_DIR}/output-source.c"
+)
+if(EXISTS "${DSK_SOURCE_DIR}/preview-renderer.cpp")
+  target_sources(downstream-keyer PRIVATE "${DSK_SOURCE_DIR}/preview-renderer.cpp")
+  if(OBS_STOCK_EXECUTABLE)
+    file(SHA256 "${OBS_STOCK_EXECUTABLE}" OBS_STOCK_SHA256)
+    target_compile_definitions(downstream-keyer PRIVATE DSK_STOCK_OBS_SHA256="${OBS_STOCK_SHA256}")
+    target_include_directories(downstream-keyer PRIVATE "${OBS_SOURCE_DIR}/frontend")
   endif()
 endif()
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt::Core Qt::Widgets)
+target_include_directories(downstream-keyer PRIVATE
+  "${OBS_SOURCE_DIR}/libobs"
+  "${OBS_SOURCE_DIR}/frontend/api"
+  "${OBS_SOURCE_DIR}/deps/w32-pthreads"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated"
+  "${CMAKE_CURRENT_SOURCE_DIR}/host"
+)
+target_compile_definitions(downstream-keyer PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(downstream-keyer PRIVATE /utf-8 /wd4996)
+target_link_libraries(downstream-keyer PRIVATE obs obs-frontend-api Qt6::Core Qt6::Widgets)
+set_target_properties(downstream-keyer PROPERTIES PREFIX "")
 
-if((OS_LINUX OR OS_FREEBSD OR OS_OPENBSD) AND Qt6_VERSION VERSION_LESS "6.9.0")
-  find_package(Qt6 COMPONENTS GuiPrivate)
-  target_link_libraries(${PROJECT_NAME} PRIVATE Qt::GuiPrivate)
-endif()
-
-target_compile_options(
-${PROJECT_NAME} PRIVATE $<$<C_COMPILER_ID:Clang,AppleClang>:-Wno-quoted-include-in-framework-header
-                                -Wno-comma>)
-set_target_properties(${PROJECT_NAME} PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
-set_target_properties(
-${PROJECT_NAME}
-PROPERTIES AUTOMOC ON
-            AUTOUIC ON
-            AUTORCC ON)
-
-configure_file(${CMAKE_CURRENT_SOURCE_DIR}/version.h.in ${CMAKE_CURRENT_SOURCE_DIR}/version.h)
-
-if(OS_WINDOWS)
-  configure_file(cmake/windows/resources/installer-Windows.iss.in "${CMAKE_CURRENT_BINARY_DIR}/installer-Windows.generated.iss")
-endif()
-
-target_sources(${PROJECT_NAME} PRIVATE
-	downstream-keyer-dock.cpp
-	downstream-keyer.cpp
-	name-dialog.cpp
-	output-source.c
-	downstream-keyer-dock.hpp
-	downstream-keyer.hpp
-	name-dialog.hpp
-	obs-websocket-api.h
-	version.h)
-
-if(BUILD_OUT_OF_TREE)
-	set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
-else()
-	set_target_properties_obs(${PROJECT_NAME} PROPERTIES FOLDER "plugins/exeldro" PREFIX "")
+option(DSK_BUILD_TEST_PROBE "Build the isolated OBS runtime test module" OFF)
+if(DSK_BUILD_TEST_PROBE)
+  add_library(dsk-preview-test MODULE tests/runtime-probe.cpp)
+  target_include_directories(dsk-preview-test PRIVATE
+    "${OBS_SOURCE_DIR}/libobs" "${OBS_SOURCE_DIR}/frontend/api" "${CMAKE_CURRENT_BINARY_DIR}/generated")
+  target_compile_definitions(dsk-preview-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_link_libraries(dsk-preview-test PRIVATE obs obs-frontend-api Qt6::Core Qt6::Widgets)
+  set_target_properties(dsk-preview-test PROPERTIES PREFIX "")
 endif()
