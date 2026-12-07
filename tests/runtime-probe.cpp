@@ -307,17 +307,18 @@ void Prepare()
 	if (!Expect(list && take && (mode == "original" || (cancel && removeFromProgram)), "DSK controls missing"))
 		return;
 	if (qEnvironmentVariableIsSet("DSK_TEST_COMPACT_LABELS")) {
-		if (!Expect(take->text() == QStringLiteral("Take") && removeFromProgram->text() == QStringLiteral("Off") &&
-				cancel->text() == QStringLiteral("Cancel") && !cancel->toolTip().isEmpty(),
-			    "expected Take, Off, Cancel with help text"))
+		if (!Expect(preview->text() == QStringLiteral("Preview") && take->text() == QStringLiteral("Take") &&
+				removeFromProgram->text() == QStringLiteral("Off") && cancel->text() == QStringLiteral("Cancel") &&
+				!preview->toolTip().isEmpty() && !cancel->toolTip().isEmpty(),
+			    "expected Preview, Take, Off, Cancel with help text"))
 			return;
-		const int current = removeFromProgram->sizeHint().width() + cancel->sizeHint().width();
-		removeFromProgram->setText(QStringLiteral("DSK \uB0B4\uB9AC\uAE30"));
-		cancel->setText(QStringLiteral("\uBBF8\uB9AC\uBCF4\uAE30 \uCDE8\uC18C"));
-		const int previous = removeFromProgram->sizeHint().width() + cancel->sizeHint().width();
-		removeFromProgram->setText(QStringLiteral("Off"));
-		cancel->setText(QStringLiteral("Cancel"));
-		Report(QString("PASS compact labels: Take, Off, Cancel; button size hints %1 -> %2 px")
+		const int current = preview->sizeHint().width();
+		preview->setText(QStringLiteral("\uC1A1\uCD9C \uC804 \uBBF8\uB9AC\uBCF4\uAE30"));
+		const int previous = preview->sizeHint().width();
+		preview->setText(QStringLiteral("Preview"));
+		if (!Expect(current < previous, "Preview did not reduce the checkbox width"))
+			return;
+		Report(QString("PASS compact labels: Preview, Take, Off, Cancel; checkbox size hint %1 -> %2 px")
 			       .arg(previous).arg(current).toUtf8().constData());
 	}
 
