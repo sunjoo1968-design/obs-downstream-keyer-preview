@@ -9,7 +9,7 @@ set(OBS_SOURCE_DIR "" CACHE PATH "Source tree matching the target OBS executable
 set(OBS_IMPORT_DIR "" CACHE PATH "Import libraries from the target OBS version")
 set(OBS_STOCK_EXECUTABLE "" CACHE FILEPATH "Official OBS executable verified against the frontend headers")
 set(DSK_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugin" CACHE PATH "Downstream Keyer source tree")
-set(DSK_VERSION "1.0.4" CACHE STRING "Version shown in the Downstream Keyer dock")
+set(DSK_VERSION "1.0.5" CACHE STRING "Version shown in the Downstream Keyer dock")
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_AUTOMOC ON)

@@ -8,7 +8,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QThread>
@@ -138,26 +137,26 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 	layout->addWidget(scenesToolbar);
 
 	auto previewLayout = new QHBoxLayout();
-	previewLayout->setContentsMargins(4, 2, 4, 2);
-	previewLayout->setSpacing(6);
+	previewLayout->setContentsMargins(2, 2, 2, 2);
+	previewLayout->setSpacing(4);
 
 	previewBeforeTake = new QCheckBox(QT_UTF8(obs_module_text("PreviewBeforeTake")), this);
 	previewBeforeTake->setObjectName(QStringLiteral("previewBeforeTake"));
 	previewBeforeTake->setToolTip(QT_UTF8(obs_module_text("PreviewBeforeTakeTooltip")));
 	previewLayout->addWidget(previewBeforeTake);
-	previewLayout->addStretch();
 
-	takeButton = new QPushButton(QT_UTF8(obs_module_text("TakeToDSK")), this);
+	takeButton = new QToolButton(this);
 	takeButton->setObjectName(QStringLiteral("takeToDSK"));
+	takeButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	takeButton->setText(QT_UTF8(obs_module_text("TakeToDSK")));
 	previewLayout->addWidget(takeButton);
-	removeFromProgramButton = new QPushButton(QT_UTF8(obs_module_text("RemoveDskFromProgram")), this);
+	removeFromProgramButton = new QToolButton(this);
 	removeFromProgramButton->setObjectName(QStringLiteral("removeDskFromProgram"));
+	removeFromProgramButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	removeFromProgramButton->setText(QT_UTF8(obs_module_text("RemoveDskFromProgram")));
 	removeFromProgramButton->setToolTip(QT_UTF8(obs_module_text("RemoveDskFromProgramTooltip")));
 	previewLayout->addWidget(removeFromProgramButton);
-	cancelPreviewButton = new QPushButton(QT_UTF8(obs_module_text("CancelDskPreview")), this);
-	cancelPreviewButton->setObjectName(QStringLiteral("cancelDskPreview"));
-	cancelPreviewButton->setToolTip(QT_UTF8(obs_module_text("CancelDskPreviewTooltip")));
-	previewLayout->addWidget(cancelPreviewButton);
+	previewLayout->addStretch();
 
 	layout->addLayout(previewLayout);
 
@@ -169,19 +168,13 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 			previewBeforeTake->setChecked(false);
 		UpdatePreviewControls();
 	});
-	connect(takeButton, &QPushButton::clicked, this, &DownstreamKeyer::on_take_button_clicked);
-	connect(removeFromProgramButton, &QPushButton::clicked, this, [this] {
+	connect(takeButton, &QToolButton::clicked, this, &DownstreamKeyer::on_take_button_clicked);
+	connect(removeFromProgramButton, &QToolButton::clicked, this, [this] {
 		appliedSceneName.clear();
 		apply_source(nullptr);
 		preview_selected_source();
 	});
-	connect(cancelPreviewButton, &QPushButton::clicked, this, [this] {
-		SyncSelectionToAppliedScene();
-		preview_selected_source();
-	});
 	UpdatePreviewControls();
-
-	layout->addItem(new QSpacerItem(150, 0, QSizePolicy::Fixed, QSizePolicy::Minimum));
 
 	const auto sh = obs_get_signal_handler();
 	signal_handler_connect(sh, "source_rename", source_rename, this);
@@ -505,7 +498,6 @@ void DownstreamKeyer::preview_selected_source()
 	OBSSourceAutoRelease source = selected.isEmpty() ? nullptr : obs_get_source_by_name(QT_TO_UTF8(selected));
 	DskPreview::Set(this, outputChannel, source);
 	removeFromProgramButton->setEnabled(active && !appliedSceneName.isEmpty());
-	cancelPreviewButton->setEnabled(active && selected != appliedSceneName);
 }
 
 void DownstreamKeyer::on_take_button_clicked()

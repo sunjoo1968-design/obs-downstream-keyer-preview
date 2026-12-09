@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Runtime,
     [Parameter(Mandatory)][string]$Build,
     [Parameter(Mandatory)][string]$Results,
-    [ValidateSet('original', 'modified', 'removed')][string]$Mode = 'modified',
+    [ValidateSet('original', 'modified', 'removed', 'layout')][string]$Mode = 'modified',
     [string]$Ffmpeg,
     [switch]$RequireBrowserDocks,
     [switch]$InstalledRelease,
@@ -116,6 +116,10 @@ if ($Mode -eq 'original') {
 }
 if ($Mode -eq 'removed') {
     if ($report -notmatch 'PASS original OBS starts after DSK removal') { throw 'Plugin removal verification failed.' }
+    return
+}
+if ($Mode -eq 'layout') {
+    if ($report -notmatch 'DOCK minimum width with two tabs: \d+ px') { throw 'Dock width measurement failed.' }
     return
 }
 if ($InstalledRelease) { Add-Content -LiteralPath $env:DSK_TEST_RESULT -Value 'PASS installed release launcher and private plugin' }

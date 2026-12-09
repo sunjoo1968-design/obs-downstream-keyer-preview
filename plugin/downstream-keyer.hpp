@@ -4,10 +4,10 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QListWidget>
-#include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
 #include <QWidget>
 #include <set>
 
@@ -39,9 +39,8 @@ private:
 	QListWidget *scenesList;
 	QToolBar *scenesToolbar;
 	QCheckBox *previewBeforeTake;
-	QPushButton *takeButton;
-	QPushButton *removeFromProgramButton;
-	QPushButton *cancelPreviewButton;
+	QToolButton *takeButton;
+	QToolButton *removeFromProgramButton;
 	QString appliedSceneName;
 	bool previewModeActive = false;
 	uint32_t transitionDuration;

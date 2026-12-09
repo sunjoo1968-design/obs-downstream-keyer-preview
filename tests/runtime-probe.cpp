@@ -3,13 +3,15 @@
 #include <graphics/vec4.h>
 #include <util/config-file.h>
 
+#include <QAbstractButton>
 #include <QCheckBox>
 #include <QDockWidget>
 #include <QFile>
+#include <QLayout>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
-#include <QPushButton>
+#include <QTabWidget>
 #include <QTimer>
 #include <QWindow>
 #include <array>
@@ -31,9 +33,8 @@ std::array<obs_scene_t *, 3> scenes{};
 QMainWindow *window = nullptr;
 QListWidget *list = nullptr;
 QCheckBox *preview = nullptr;
-QPushButton *take = nullptr;
-QPushButton *removeFromProgram = nullptr;
-QPushButton *cancel = nullptr;
+QAbstractButton *take = nullptr;
+QAbstractButton *removeFromProgram = nullptr;
 QString resultPath;
 QByteArray mode;
 int channel = -1;
@@ -185,16 +186,17 @@ void Next()
 			    "staged key did not render independently in the native preview"))
 			return;
 		Report("PASS staged key rendered over unchanged preview background with original key live");
-		cancel->click();
+		preview->setChecked(false);
 		previewFrames = swatches[2].frames.load();
 		Continue();
 		return;
 	case 3:
-		if (!Expect(BackgroundIsA() && LiveIs(1) && list->currentRow() == 0 &&
+		if (!Expect(BackgroundIsA() && LiveIs(1) && !take->isEnabled() && list->currentRow() == 0 &&
 				swatches[2].frames.load() <= previewFrames + 1,
-			    "cancel did not restore the pending state without changing program"))
+			    "turning Preview off did not discard the pending key without changing Program"))
 			return;
-		Report("PASS cancel leaves program unchanged and stops rendering the pending key");
+		Report("PASS turning Preview off discards the pending key and leaves Program unchanged");
+		preview->setChecked(true);
 		list->setCurrentRow(1);
 		Continue();
 		return;
@@ -293,6 +295,24 @@ void Prepare()
 	auto dock = window->findChild<QDockWidget *>("DownstreamKeyerDock");
 	if (!Expect(dock && dock->widget(), "Downstream Keyer dock missing"))
 		return;
+	const bool checkCompactLayout = qEnvironmentVariableIsSet("DSK_TEST_COMPACT_LABELS");
+	if (mode == "layout" || checkCompactLayout) {
+		auto tabs = dock->widget()->findChild<QTabWidget *>();
+		if (!Expect(tabs && tabs->count() == 1 &&
+				QMetaObject::invokeMethod(dock->widget(), "Add", Qt::DirectConnection,
+							  Q_ARG(QString, QString("DSK 2"))) &&
+				tabs->count() == 2,
+			    "could not prepare two tabs to measure the dock"))
+			return;
+		tabs->setCurrentIndex(0);
+		dock->show();
+		dock->widget()->layout()->activate();
+		Report(QString("DOCK minimum width with two tabs: %1 px").arg(dock->minimumSizeHint().width()).toUtf8().constData());
+		if (mode == "layout") {
+			Finish();
+			return;
+		}
+	}
 	preview = dock->findChild<QCheckBox *>("previewBeforeTake");
 	if (!preview) {
 		QMetaObject::invokeMethod(dock->widget(), "Add", Qt::DirectConnection, Q_ARG(QString, QString("DSK Test")));
@@ -301,25 +321,17 @@ void Prepare()
 	if (!Expect(preview, "Downstream Keyer dock missing"))
 		return;
 	list = preview->parentWidget()->findChild<QListWidget *>();
-	take = preview->parentWidget()->findChild<QPushButton *>("takeToDSK");
-	removeFromProgram = preview->parentWidget()->findChild<QPushButton *>("removeDskFromProgram");
-	cancel = preview->parentWidget()->findChild<QPushButton *>("cancelDskPreview");
-	if (!Expect(list && take && (mode == "original" || (cancel && removeFromProgram)), "DSK controls missing"))
+	take = preview->parentWidget()->findChild<QAbstractButton *>("takeToDSK");
+	removeFromProgram = preview->parentWidget()->findChild<QAbstractButton *>("removeDskFromProgram");
+	if (!Expect(list && take && (mode == "original" || removeFromProgram), "DSK controls missing"))
 		return;
-	if (qEnvironmentVariableIsSet("DSK_TEST_COMPACT_LABELS")) {
+	if (checkCompactLayout) {
 		if (!Expect(preview->text() == QStringLiteral("Preview") && take->text() == QStringLiteral("Take") &&
-				removeFromProgram->text() == QStringLiteral("Off") && cancel->text() == QStringLiteral("Cancel") &&
-				!preview->toolTip().isEmpty() && !cancel->toolTip().isEmpty(),
-			    "expected Preview, Take, Off, Cancel with help text"))
+				removeFromProgram->text() == QStringLiteral("Off") && !preview->toolTip().isEmpty() &&
+				!dock->findChild<QAbstractButton *>("cancelDskPreview"),
+			    "expected the compact Preview, Take, and Off controls"))
 			return;
-		const int current = preview->sizeHint().width();
-		preview->setText(QStringLiteral("\uC1A1\uCD9C \uC804 \uBBF8\uB9AC\uBCF4\uAE30"));
-		const int previous = preview->sizeHint().width();
-		preview->setText(QStringLiteral("Preview"));
-		if (!Expect(current < previous, "Preview did not reduce the checkbox width"))
-			return;
-		Report(QString("PASS compact labels: Preview, Take, Off, Cancel; checkbox size hint %1 -> %2 px")
-			       .arg(previous).arg(current).toUtf8().constData());
+		Report("PASS compact controls: Preview, Take, Off");
 	}
 
 	obs_video_info video{};
