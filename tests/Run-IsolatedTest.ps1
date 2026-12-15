@@ -21,12 +21,12 @@ if (Test-Path -LiteralPath $config) { throw 'Use a clean copy of the portable ru
 if (Test-Path -LiteralPath $Results) { throw 'Use a fresh test result directory.' }
 $resultsPath = (New-Item -ItemType Directory -Path $Results).FullName
 $obsExe = Join-Path $runtimePath 'bin/64bit/obs64.exe'
-$moduleNames = @('downstream-keyer', 'dsk-preview-test')
+$moduleNames = @('sj-downstream-keyer', 'dsk-preview-test')
 if ($PreinstalledPlugin -or $Mode -eq 'removed') { $moduleNames = @('dsk-preview-test') }
 if ($InstalledRelease) {
     $obsExe = Join-Path $runtimePath 'OBS Studio DSK.exe'
     $installedPlugin = Join-Path $runtimePath 'dsk-preview/downstream-keyer.dll'
-    if ((Get-FileHash -LiteralPath $installedPlugin).Hash -ne (Get-FileHash -LiteralPath (Join-Path $buildPath 'downstream-keyer.dll')).Hash) {
+    if ((Get-FileHash -LiteralPath $installedPlugin).Hash -ne (Get-FileHash -LiteralPath (Join-Path $buildPath 'sj-downstream-keyer.dll')).Hash) {
         throw 'Installed DSK does not match the tested build.'
     }
     $moduleNames = @('dsk-preview-test')
@@ -36,8 +36,8 @@ foreach ($name in $moduleNames) {
     $moduleRoot = if ($modern) { Join-Path $runtimePath "plugins/$name" } else { Join-Path $runtimePath 'obs-plugins/64bit' }
     $null = New-Item -ItemType Directory -Path $moduleRoot -Force
     Copy-Item -LiteralPath (Join-Path $buildPath "$name.dll") -Destination $moduleRoot -Force
-    if ($name -eq 'downstream-keyer') {
-        $localeRoot = if ($modern) { Join-Path $moduleRoot 'data/locale' } else { Join-Path $runtimePath 'data/obs-plugins/downstream-keyer/locale' }
+    if ($name -eq 'sj-downstream-keyer') {
+        $localeRoot = if ($modern) { Join-Path $moduleRoot 'data/locale' } else { Join-Path $runtimePath 'data/obs-plugins/sj-downstream-keyer/locale' }
         $null = New-Item -ItemType Directory -Path $localeRoot -Force
         Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../plugin/data/locale') -File | Copy-Item -Destination $localeRoot -Force
     }

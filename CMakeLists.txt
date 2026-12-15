@@ -69,3 +69,5 @@ if(DSK_BUILD_TEST_PROBE)
   target_link_libraries(dsk-preview-test PRIVATE obs obs-frontend-api Qt6::Core Qt6::Widgets)
   set_target_properties(dsk-preview-test PROPERTIES PREFIX "")
 endif()
+
+set_target_properties(downstream-keyer PROPERTIES OUTPUT_NAME sj-downstream-keyer)

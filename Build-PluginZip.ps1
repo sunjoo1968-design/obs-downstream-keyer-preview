@@ -19,12 +19,12 @@ try {
     foreach ($target in $targets) {
         $stagedPackage = Join-Path $staging $target.Family
         $obsData = Join-Path $stagedPackage 'obs-studio'
-        $plugin = Join-Path $obsData 'plugins/downstream-keyer'
+        $plugin = Join-Path $obsData 'plugins/sj-downstream-keyer'
         $data = New-Item -ItemType Directory -Path (Join-Path $plugin 'data') -Force
         $binary = New-Item -ItemType Directory -Path (Join-Path $plugin $target.Binary) -Force
         $readme = Join-Path $stagedPackage 'README.md'
 
-        Copy-Item -LiteralPath $target.Source -Destination (Join-Path $binary.FullName 'downstream-keyer.dll')
+        Copy-Item -LiteralPath $target.Source -Destination (Join-Path $binary.FullName 'sj-downstream-keyer.dll')
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'plugin/data/locale') -Destination $data.FullName -Recurse
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'plugin/LICENSE') -Destination (Join-Path $plugin 'DSK-LICENSE.txt')
         Copy-Item -LiteralPath $ObsLicense -Destination (Join-Path $plugin 'OBS-LICENSE.txt')
