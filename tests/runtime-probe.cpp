@@ -264,10 +264,15 @@ void Next()
 			return;
 		if (!Expect(LiveIs(2), "clearing preview removed the live key before Take"))
 			return;
-		take->click();
-		if (!Expect(LiveIsClear(), "Take did not clear the live key"))
-			return;
-		Report("PASS Take clears a live key when the staged selection is empty");
+		if (!Expect(!take->isEnabled() && removeFromProgram->isEnabled(), "empty selection must allow only Off"))
+            return;
+        take->click();
+        if (!Expect(LiveIs(2), "empty Take changed the live key"))
+            return;
+        removeFromProgram->click();
+        if (!Expect(LiveIsClear(), "Off did not clear the live key"))
+            return;
+        Report("PASS Off clears a live key when the staged selection is empty");
 		list->setCurrentRow(0);
 		Finish();
 	}

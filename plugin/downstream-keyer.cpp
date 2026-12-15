@@ -144,8 +144,8 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 	layout->addWidget(scenesToolbar);
 
 	auto previewLayout = new QHBoxLayout();
-	previewLayout->setContentsMargins(2, 2, 2, 2);
-	previewLayout->setSpacing(4);
+	previewLayout->setContentsMargins(0, 2, 0, 2);
+	previewLayout->setSpacing(2);
 
 	previewBeforeTake = new QCheckBox(QT_UTF8(obs_module_text("PreviewBeforeTake")), this);
 	previewBeforeTake->setObjectName(QStringLiteral("previewBeforeTake"));
@@ -402,6 +402,8 @@ void DownstreamKeyer::apply_source(obs_source_t *const newSource)
 	obs_source_t *prevTransition = nullptr;
 	if (prevSource && obs_source_get_type(prevSource) == OBS_SOURCE_TYPE_TRANSITION) {
 		prevTransition = prevSource;
+        if (!newSource && obs_transition_is_active(prevTransition))
+            obs_transition_set(prevTransition, nullptr);
 		prevSource = obs_transition_get_active_source(prevSource);
 	}
 	obs_source_t *newTransition = nullptr;
@@ -446,7 +448,8 @@ void DownstreamKeyer::apply_source(obs_source_t *const newSource)
 		} else {
 			obs_transition_set(newTransition, prevSource);
 
-			obs_transition_start(newTransition, OBS_TRANSITION_MODE_AUTO, newTransitionDuration, newSource);
+			if (!obs_transition_start(newTransition, OBS_TRANSITION_MODE_AUTO, newTransitionDuration, newSource))
+                obs_transition_set(newTransition, newSource);
 
 			if (prevTransition != newTransition) {
 				if (view) {

@@ -123,7 +123,7 @@ if ($Mode -eq 'layout') {
     return
 }
 if ($InstalledRelease) { Add-Content -LiteralPath $env:DSK_TEST_RESULT -Value 'PASS installed release launcher and private plugin' }
-if ($report -notmatch 'PASS Take restores the same key' -or $report -notmatch 'PASS Take clears a live key') {
+if ($report -notmatch 'PASS Take restores the same key' -or $report -notmatch 'PASS Off clears a live key') {
     throw 'The Remove DSK or stress test did not finish.'
 }
 if (!$Ffmpeg) { throw 'Provide FFmpeg to verify the recorded program pixels.' }
