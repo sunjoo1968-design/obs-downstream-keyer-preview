@@ -1,5 +1,4 @@
 param(
-    [Parameter(Mandatory)][string]$Obs32Plugin,
     [Parameter(Mandatory)][string]$Obs33Plugin,
     [Parameter(Mandatory)][string]$ObsLicense,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'packages')
@@ -13,7 +12,6 @@ $output = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $workspace = (New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot '.work') -Force).FullName
 $staging = (New-Item -ItemType Directory -Path (Join-Path $workspace "zip-$version-$([Guid]::NewGuid())")).FullName
 $targets = @(
-    @{ Family = '32'; Binary = 'bin/64bit'; Source = $Obs32Plugin }
     @{ Family = '33'; Binary = '.'; Source = $Obs33Plugin }
 )
 

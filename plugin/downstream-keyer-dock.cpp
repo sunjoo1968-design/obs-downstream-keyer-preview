@@ -109,7 +109,7 @@ static DownstreamKeyerDock *add_dock(const char *viewName, obs_view_t *view, obs
 	auto dsk = new DownstreamKeyerDock(main_window, 1, view, canvas, viewName);
 	QString title = QString::fromUtf8(viewName);
 	title += " ";
-	title += QT_UTF8(obs_module_text("DownstreamKeyer"));
+	title += QT_UTF8("SJ-DSK");
 	QString name = QString::fromUtf8(viewName);
 	name += "DownstreamKeyerDock";
 
@@ -254,7 +254,7 @@ bool obs_module_load()
 
 	auto dsk = new DownstreamKeyerDock(main_window);
 
-	obs_frontend_add_dock_by_id("DownstreamKeyerDock", obs_module_text("DownstreamKeyer"), dsk);
+	obs_frontend_add_dock_by_id("DownstreamKeyerDock", "SJ-DSK", dsk);
 	_dsks[""] = dsk;
 	obs_frontend_pop_ui_translation();
 	auto ph = obs_get_proc_handler();
@@ -320,7 +320,7 @@ MODULE_EXPORT const char *obs_module_description(void)
 
 MODULE_EXPORT const char *obs_module_name(void)
 {
-	return obs_module_text("DownstreamKeyer");
+	return "SJ-DSK";
 }
 
 void DownstreamKeyerDock::frontend_save_load(obs_data_t *save_data, bool saving, void *data)
@@ -390,6 +390,8 @@ DownstreamKeyerDock::DownstreamKeyerDock(QWidget *parent, int oc, obs_view_t *v,
 
 	tabs = new QTabWidget(this);
 	tabs->setMovable(true);
+	tabs->setUsesScrollButtons(true);
+	tabs->setElideMode(Qt::ElideRight);
 
 	connect(tabs->tabBar(), &QTabBar::tabMoved, tabs->tabBar(), [this]() {
 		int count = tabs->count();
@@ -409,6 +411,16 @@ DownstreamKeyerDock::DownstreamKeyerDock(QWidget *parent, int oc, obs_view_t *v,
 	auto l = new QVBoxLayout;
 	l->setContentsMargins(0, 0, 0, 0);
 	l->addWidget(tabs);
+	auto *allOff = new QPushButton(QStringLiteral("ALL OFF"), this);
+	allOff->setToolTip(QStringLiteral("이 독의 모든 DSK 출력을 내립니다"));
+	allOff->setObjectName(QStringLiteral("allDskOff"));
+	allOff->setAutoDefault(false);
+	connect(allOff, &QPushButton::clicked, this, [this] {
+		for (int i = 0; i < tabs->count(); ++i)
+			if (auto *keyer = dynamic_cast<DownstreamKeyer *>(tabs->widget(i)))
+				keyer->ProgramOff();
+	});
+	l->addWidget(allOff);
 	l->addWidget(new QLabel(QStringLiteral("SunjooAn · %1").arg(QString::fromUtf8(PROJECT_VERSION)), this));
 	setLayout(l);
 

@@ -31,6 +31,9 @@ class DownstreamKeyer : public QWidget {
 
 private:
 	QTimer hideTimer;
+	QTimer countdown;
+	QLabel *programStatus;
+	void UpdateProgramStatus();
 	int outputChannel;
 	obs_source_t *transition;
 	obs_source_t *showTransition;
@@ -94,6 +97,7 @@ public:
 	void Save(obs_data_t *data);
 	void Load(obs_data_t *data);
 	void UpdatePreviewControls();
+	void ProgramOff();
 	void SetTransition(const char *transition_name, enum transitionType transition_type = match);
 	std::string GetTransition(enum transitionType transition_type = match);
 	void SetTransitionDuration(int duration, enum transitionType transition_type = match);

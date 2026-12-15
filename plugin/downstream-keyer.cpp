@@ -12,6 +12,7 @@
 #include <QSpinBox>
 #include <QThread>
 #include <QToolBar>
+#include <QToolTip>
 #include <QVBoxLayout>
 #include <obs-frontend-api.h>
 
@@ -65,6 +66,12 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 	});
 
 	layout->addWidget(scenesList);
+	programStatus = new QLabel(this);
+	programStatus->setTextFormat(Qt::PlainText);
+	programStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+	layout->addWidget(programStatus);
+	countdown.setSingleShot(true);
+	connect(&countdown, &QTimer::timeout, this, &DownstreamKeyer::UpdateProgramStatus);
 
 	scenesToolbar = new QToolBar(this);
 	scenesToolbar->setObjectName(QStringLiteral("scenesToolbar"));
@@ -143,7 +150,7 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 	previewBeforeTake = new QCheckBox(QT_UTF8(obs_module_text("PreviewBeforeTake")), this);
 	previewBeforeTake->setObjectName(QStringLiteral("previewBeforeTake"));
 	previewBeforeTake->setToolTip(QT_UTF8(obs_module_text("PreviewBeforeTakeTooltip")));
-	previewLayout->addWidget(previewBeforeTake);
+	layout->addWidget(previewBeforeTake);
 
 	takeButton = new QToolButton(this);
 	takeButton->setObjectName(QStringLiteral("takeToDSK"));
@@ -156,7 +163,9 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 	removeFromProgramButton->setText(QT_UTF8(obs_module_text("RemoveDskFromProgram")));
 	removeFromProgramButton->setToolTip(QT_UTF8(obs_module_text("RemoveDskFromProgramTooltip")));
 	previewLayout->addWidget(removeFromProgramButton);
-	previewLayout->addStretch();
+	takeButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	removeFromProgramButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	scenesList->setTextElideMode(Qt::ElideRight);
 
 	layout->addLayout(previewLayout);
 
@@ -169,11 +178,7 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 		UpdatePreviewControls();
 	});
 	connect(takeButton, &QToolButton::clicked, this, &DownstreamKeyer::on_take_button_clicked);
-	connect(removeFromProgramButton, &QToolButton::clicked, this, [this] {
-		appliedSceneName.clear();
-		apply_source(nullptr);
-		preview_selected_source();
-	});
+	connect(removeFromProgramButton, &QToolButton::clicked, this, &DownstreamKeyer::ProgramOff);
 	UpdatePreviewControls();
 
 	const auto sh = obs_get_signal_handler();
@@ -200,9 +205,8 @@ DownstreamKeyer::DownstreamKeyer(int channel, QString name, obs_view_t *v, obs_c
 
 	connect(&hideTimer, &QTimer::timeout, this, [this]() {
 		hideTimer.stop();
-		const QString prevApplied = appliedSceneName;
 		appliedSceneName.clear();
-		if (!IsPreviewBeforeTakeActive() || GetScene() == prevApplied) {
+		if (!IsPreviewBeforeTakeActive()) {
 			QSignalBlocker blocker(scenesList);
 			for (int i = 0; i < scenesList->count(); i++) {
 				auto item = scenesList->item(i);
@@ -321,13 +325,17 @@ void DownstreamKeyer::on_actionRemoveScene_triggered()
 	auto item = scenesList->currentItem();
 	if (!item)
 		return;
-	const QString removedName = item->text();
-	scenesList->removeItemWidget(item);
-	obs_hotkey_pair_unregister(item->data(Qt::UserRole).toUInt());
-	delete item;
-	if (!removedName.isEmpty() && removedName == appliedSceneName) {
-		appliedSceneName.clear();
-		apply_source(nullptr);
+	if (!appliedSceneName.isEmpty() && item->text() == appliedSceneName) {
+		QToolTip::showText(scenesList->mapToGlobal(scenesList->visualItemRect(item).center()),
+				   QStringLiteral("송출 중인 키입니다. Off 후 삭제하세요."), scenesList);
+		return;
+	}
+	{
+		QSignalBlocker guard(scenesList);
+		obs_hotkey_pair_unregister(item->data(Qt::UserRole).toUInt());
+		delete item;
+		scenesList->clearSelection();
+		scenesList->setCurrentRow(-1);
 	}
 	preview_selected_source();
 }
@@ -387,6 +395,7 @@ void DownstreamKeyer::apply_source(obs_source_t *const newSource)
 		hideTimer.setInterval(hideAfter);
 		hideTimer.start();
 	}
+	UpdateProgramStatus();
 	obs_source_t *prevSource = view     ? obs_view_get_source(view, outputChannel)
 				   : canvas ? obs_canvas_get_channel(canvas, outputChannel)
 					    : obs_get_output_source(outputChannel);
@@ -472,6 +481,8 @@ void DownstreamKeyer::apply_selected_source()
 				       ? (canvas ? obs_canvas_get_source_by_name(canvas, QT_TO_UTF8(selectedName))
 						 : obs_get_source_by_name(QT_TO_UTF8(selectedName)))
 				       : nullptr;
+	if (!newSource && !selectedName.isEmpty() && IsPreviewBeforeTakeActive())
+		return;
 	appliedSceneName = newSource ? selectedName : QString();
 
 	apply_source(newSource);
@@ -497,12 +508,41 @@ void DownstreamKeyer::preview_selected_source()
 	const QString selected = active ? GetScene() : QString();
 	OBSSourceAutoRelease source = selected.isEmpty() ? nullptr : obs_get_source_by_name(QT_TO_UTF8(selected));
 	DskPreview::Set(this, outputChannel, source);
+	UpdateProgramStatus();
+	previewBeforeTake->setStyleSheet(active ? QStringLiteral("color:#59d789;") : QString());
+	takeButton->setEnabled(active && source && selected != appliedSceneName);
 	removeFromProgramButton->setEnabled(active && !appliedSceneName.isEmpty());
+}
+
+void DownstreamKeyer::UpdateProgramStatus()
+{
+	countdown.stop();
+	QString prefix = QStringLiteral("PGM ");
+	const int ms = hideTimer.remainingTime();
+	if (ms > 0 && !appliedSceneName.isEmpty()) {
+		prefix += QString::number(1 + (ms - 1) / 1000) + QStringLiteral("s · ");
+		countdown.start(qMax(50, 1 + (ms - 1) % 1000));
+	}
+	programStatus->setText(prefix + (appliedSceneName.isEmpty() ? QStringLiteral("OFF") : appliedSceneName));
+	programStatus->setToolTip(programStatus->text().toHtmlEscaped());
+	programStatus->setStyleSheet(appliedSceneName.isEmpty() ? QString() : QStringLiteral("color:#ff6969; font-weight:bold;"));
+}
+
+void DownstreamKeyer::ProgramOff()
+{
+	if (appliedSceneName.isEmpty())
+		return;
+	appliedSceneName.clear();
+	apply_source(nullptr);
+	if (!IsPreviewBeforeTakeActive() && !tie->isChecked())
+		SyncSelectionToAppliedScene();
+	preview_selected_source();
 }
 
 void DownstreamKeyer::on_take_button_clicked()
 {
-	if (!IsPreviewBeforeTakeActive())
+	const auto selected = GetScene();
+	if (!IsPreviewBeforeTakeActive() || selected.isEmpty() || selected == appliedSceneName)
 		return;
 	apply_selected_source();
 	preview_selected_source();
@@ -538,7 +578,7 @@ void DownstreamKeyer::UpdatePreviewControls()
 	const bool studioMode = obs_frontend_preview_program_mode_active();
 	previewBeforeTake->setEnabled(supported && !tie->isChecked() && (studioMode || previewBeforeTake->isChecked()));
 	const bool active = IsPreviewBeforeTakeActive();
-	takeButton->setEnabled(active);
+
 	if (previewModeActive && !active && !tie->isChecked()) {
 		SyncSelectionToAppliedScene();
 	}
@@ -735,6 +775,7 @@ void DownstreamKeyer::SetHideAfter(int duration)
 	hideAfter = duration;
 	if (duration == 0)
 		hideTimer.stop();
+	UpdateProgramStatus();
 }
 
 int DownstreamKeyer::GetHideAfter()
@@ -807,6 +848,7 @@ void DownstreamKeyer::Load(obs_data_t *data)
 			const auto sceneData = obs_data_array_item(sceneArray, i);
 			const auto source_name = obs_data_get_string(sceneData, "name");
 			const auto item = new QListWidgetItem(QT_UTF8(source_name));
+			item->setToolTip(item->text().toHtmlEscaped());
 			scenesList->addItem(item);
 			obs_source_t *source = canvas ? obs_canvas_get_source_by_name(canvas, source_name)
 						      : obs_get_source_by_name(source_name);
@@ -890,8 +932,10 @@ void DownstreamKeyer::source_rename(void *data, calldata_t *calldata)
 		if (downstreamKeyer->appliedSceneName == prevName)
 			downstreamKeyer->appliedSceneName = newName;
 		const auto items = downstreamKeyer->scenesList->findItems(prevName, Qt::MatchExactly);
-		for (auto item : items)
+		for (auto item : items) {
 			item->setText(newName);
+			item->setToolTip(newName.toHtmlEscaped());
+		}
 		downstreamKeyer->preview_selected_source();
 	});
 }
@@ -1210,6 +1254,7 @@ bool DownstreamKeyer::SwitchToScene(QString scene_name)
 void DownstreamKeyer::add_scene(QString scene_name, obs_source_t *s, int insertBeforeRow)
 {
 	const auto item = new QListWidgetItem(scene_name);
+	item->setToolTip(scene_name.toHtmlEscaped());
 	int scenesListCount = scenesList->count();
 	if ((insertBeforeRow > scenesListCount) || (insertBeforeRow < 0)) {
 		insertBeforeRow = scenesListCount;
