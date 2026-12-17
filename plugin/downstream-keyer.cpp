@@ -402,8 +402,6 @@ void DownstreamKeyer::apply_source(obs_source_t *const newSource)
 	obs_source_t *prevTransition = nullptr;
 	if (prevSource && obs_source_get_type(prevSource) == OBS_SOURCE_TYPE_TRANSITION) {
 		prevTransition = prevSource;
-        if (!newSource && obs_transition_is_active(prevTransition))
-            obs_transition_set(prevTransition, nullptr);
 		prevSource = obs_transition_get_active_source(prevSource);
 	}
 	obs_source_t *newTransition = nullptr;
@@ -446,7 +444,14 @@ void DownstreamKeyer::apply_source(obs_source_t *const newSource)
 				obs_set_output_source(outputChannel, newSource);
 			}
 		} else {
-			obs_transition_set(newTransition, prevSource);
+			/* Keep the live child attached across a fade-out. Replacing the
+             * transition can deactivate asynchronous images and media. */
+            if (!newSource && prevTransition &&
+                strcmp(obs_source_get_id(prevTransition), "fade_transition") == 0 &&
+                strcmp(obs_source_get_id(newTransition), "fade_transition") == 0)
+                newTransition = prevTransition;
+            if (newTransition != prevTransition)
+                obs_transition_set(newTransition, prevSource);
 
 			if (!obs_transition_start(newTransition, OBS_TRANSITION_MODE_AUTO, newTransitionDuration, newSource))
                 obs_transition_set(newTransition, newSource);
@@ -690,7 +695,8 @@ void DownstreamKeyer::SetTransition(const char *transition_name, enum transition
 	else if (transition_type == transitionType::override)
 		oldTransition = overrideTransition;
 
-	if (!oldTransition && (!transition_name || !strlen(transition_name)))
+	if (oldTransition && transition_name && strcmp(obs_source_get_id(oldTransition), "fade_transition") == 0 && strcmp(obs_source_get_name(oldTransition), transition_name) == 0) return;
+    if (!oldTransition && (!transition_name || !strlen(transition_name)))
 		return;
 
 	obs_source_t *newTransition = nullptr;

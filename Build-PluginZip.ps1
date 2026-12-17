@@ -30,7 +30,7 @@ try {
         Copy-Item -LiteralPath $ObsLicense -Destination (Join-Path $plugin 'OBS-LICENSE.txt')
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $readme
 
-        $zip = Join-Path $output.FullName "OBS$($target.Family)-DSK-$version-Windows-x64.zip"
+        $zip = Join-Path $output.FullName "SJ-DSK-v${version}-OBS$($target.Family)-win64.zip"
         Compress-Archive -LiteralPath $obsData, $readme -DestinationPath $zip -CompressionLevel Optimal -Force
         Get-Item -LiteralPath $zip
     }

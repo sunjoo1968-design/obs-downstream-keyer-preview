@@ -1,9 +1,12 @@
-> SJ-DSK 1.0.7 · SunjooAn · OBS 33 Windows x64 · 패키지 sj1
-> 설치 위치는 plugins/sj-downstream-keyer/sj-downstream-keyer.dll 입니다. 이전 downstream-keyer 폴더와 중복 설치하지 마세요. sj1 ZIP의 Install-SJ33.ps1로 이전합니다. 아래 과거 배포 경로보다 이 안내를 우선합니다.
+> SJ-DSK 1.0.8 · SunjooAn · OBS 33 Windows x64
+>
+> 방송과 녹화를 마치고 OBS를 종료한 뒤 기존 sj-downstream-keyer 폴더를 플러그인 경로 밖에 백업하세요. 압축을 풀고 obs-studio/plugins/sj-downstream-keyer 폴더를 C:\ProgramData\obs-studio\plugins 아래 기존 폴더 위치에 복사합니다. OBS 재시작 후 DSK 표시와 숨김에 서서히 사라지기 및 시간을 확인하세요. 아래의 과거 버전 기록은 이번 설치에 적용하지 않습니다.
+>
+> 비동기 이미지가 OFF 시 즉시 사라지던 문제를 수정했습니다. 페이드 종료 시점까지 같은 전환 소스로 렌더링합니다. Stream Deck 사용 시 SJ-Controller Pro v2.1.4를 함께 설치하세요.
 
 # SJ-DSK
 
-SunjooAn · v1.0.7 · OBS 33 전용 · Windows x64
+SunjooAn · v1.0.8 · OBS 33 전용 · Windows x64
 
 전환 도중 Off를 눌렀을 때 이전 전환이 남지 않도록 처리했습니다. 좁은 독에서 버튼의 좌우 여백을 줄였습니다.
 
