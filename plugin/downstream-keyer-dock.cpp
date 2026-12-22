@@ -104,16 +104,20 @@ obs_data_t *load_data = nullptr;
 
 static DownstreamKeyerDock *add_dock(const char *viewName, obs_view_t *view, obs_canvas_t *canvas)
 {
-	const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
 	obs_frontend_push_ui_translation(obs_module_get_string);
-	auto dsk = new DownstreamKeyerDock(main_window, 1, view, canvas, viewName);
+	auto dsk = new DownstreamKeyerDock(nullptr, 1, view, canvas, viewName);
 	QString title = QString::fromUtf8(viewName);
 	title += " ";
 	title += QT_UTF8("SJ-DSK");
 	QString name = QString::fromUtf8(viewName);
 	name += "DownstreamKeyerDock";
 
-	obs_frontend_add_dock_by_id(QT_TO_UTF8(name), QT_TO_UTF8(title), dsk);
+	// OBS takes ownership only on success. Never leave unregistered controls on its main window.
+	if (!obs_frontend_add_dock_by_id(QT_TO_UTF8(name), QT_TO_UTF8(title), dsk)) {
+		obs_frontend_pop_ui_translation();
+		delete dsk;
+		return nullptr;
+	}
 	_dsks[viewName] = dsk;
 	obs_frontend_pop_ui_translation();
 	if (load_data) {
@@ -141,6 +145,8 @@ static void proc_add_view(void *data, calldata_t *cd)
 	}
 
 	auto dsk = add_dock(viewName, view, nullptr);
+	if (!dsk)
+		return;
 	dsk->SetTransitions((get_transitions_callback_t)calldata_ptr(cd, "get_transitions"),
 			    calldata_ptr(cd, "get_transitions_data"));
 }
@@ -164,6 +170,8 @@ static void proc_add_canvas(void *data, calldata_t *cd)
 	}
 
 	auto dsk = add_dock(viewName, nullptr, canvas);
+	if (!dsk)
+		return;
 	dsk->SetTransitions((get_transitions_callback_t)calldata_ptr(cd, "get_transitions"),
 			    calldata_ptr(cd, "get_transitions_data"));
 }
@@ -246,17 +254,20 @@ static void frontend_save_load(obs_data_t *save_data, bool saving, void *data)
 bool obs_module_load()
 {
 	blog(LOG_INFO, "[Downstream Keyer] loaded version %s", PROJECT_VERSION);
-	DskPreview::Start();
-	obs_register_source(&output_source_info);
 
-	const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
 	obs_frontend_push_ui_translation(obs_module_get_string);
 
-	auto dsk = new DownstreamKeyerDock(main_window);
+	auto dsk = new DownstreamKeyerDock(nullptr);
 
-	obs_frontend_add_dock_by_id("DownstreamKeyerDock", "SJ-DSK", dsk);
+	if (!obs_frontend_add_dock_by_id("DownstreamKeyerDock", "SJ-DSK", dsk)) {
+		obs_frontend_pop_ui_translation();
+		delete dsk;
+		return false;
+	}
 	_dsks[""] = dsk;
 	obs_frontend_pop_ui_translation();
+	DskPreview::Start();
+	obs_register_source(&output_source_info);
 	auto ph = obs_get_proc_handler();
 	proc_handler_add(ph, "void downstream_keyer_add_view(in ptr view, in string view_name)", &proc_add_view, nullptr);
 	proc_handler_add(ph, "void downstream_keyer_remove_view(in string view_name)", &proc_remove_view, nullptr);
@@ -421,7 +432,6 @@ DownstreamKeyerDock::DownstreamKeyerDock(QWidget *parent, int oc, obs_view_t *v,
 				keyer->ProgramOff();
 	});
 	l->addWidget(allOff);
-	l->addWidget(new QLabel(QStringLiteral("SunjooAn · %1").arg(QString::fromUtf8(PROJECT_VERSION)), this));
 	setLayout(l);
 
 	obs_frontend_add_save_callback(frontend_save_load, this);
@@ -430,9 +440,9 @@ DownstreamKeyerDock::DownstreamKeyerDock(QWidget *parent, int oc, obs_view_t *v,
 
 DownstreamKeyerDock::~DownstreamKeyerDock()
 {
-	if (!viewName.empty()) {
-		_dsks.erase(viewName);
-	}
+	auto it = _dsks.find(viewName);
+	if (!viewName.empty() && it != _dsks.end() && it->second == this)
+		_dsks.erase(it);
 	obs_frontend_remove_save_callback(frontend_save_load, this);
 	obs_frontend_remove_event_callback(frontend_event, this);
 	ClearKeyers();

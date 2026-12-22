@@ -8,6 +8,7 @@
 #include <QDockWidget>
 #include <QFile>
 #include <QLayout>
+#include <QLabel>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
@@ -302,6 +303,40 @@ void Prepare()
 		return;
 	const bool checkCompactLayout = qEnvironmentVariableIsSet("DSK_TEST_COMPACT_LABELS");
 	if (mode == "layout" || checkCompactLayout) {
+		if (mode == "layout") {
+			for (const char *name : {"DownstreamKeyerDock", "scene_anchor_dock"}) {
+				auto *panel = window->findChild<QDockWidget *>(name);
+				if (!panel)
+					continue;
+				for (auto *label : panel->findChildren<QLabel *>())
+					if (!Expect(!label->text().startsWith("SunjooAn"), "unexpected footer"))
+						return;
+				Report((QByteArray("PASS no footer: ") + name).constData());
+			}
+			const char *id = "SJCollisionDownstreamKeyerDock";
+			auto *owner = new QWidget;
+			if (!Expect(obs_frontend_add_dock_by_id(id, "Collision fixture", owner), "fixture registration"))
+				return;
+			window->hide();
+			calldata_t args{};
+			calldata_set_string(&args, "view_name", "SJCollision");
+			const bool called = proc_handler_call(obs_get_proc_handler(), "downstream_keyer_add_view", &args);
+			calldata_free(&args);
+			window->show();
+			int orphans = 0;
+			for (auto *child : window->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+				if (child->inherits("DownstreamKeyerDock")) {
+					++orphans;
+					Report(QString("orphan DSK x=%1 y=%2 visible=%3").arg(child->x()).arg(child->y())
+						       .arg(child->isVisible()).toUtf8().constData());
+				}
+			}
+			auto *existing = window->findChild<QDockWidget *>(id);
+			if (!Expect(called && !orphans && existing && existing->widget() == owner, "duplicate ID left an orphan DSK"))
+				return;
+			obs_frontend_remove_dock(id);
+			Report("PASS duplicate ID leaves no DSK on main window");
+		}
 		auto tabs = dock->widget()->findChild<QTabWidget *>();
 		if (!Expect(tabs && tabs->count() == 1 &&
 				QMetaObject::invokeMethod(dock->widget(), "Add", Qt::DirectConnection,

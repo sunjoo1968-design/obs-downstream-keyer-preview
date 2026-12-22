@@ -1,3 +1,9 @@
+## SJ-DSK v1.0.9 · SunjooAn
+
+- OBS가 같은 ID의 독 등록을 거부하면 새로 만든 DSK를 즉시 정리합니다. 메인 창 왼쪽 위에 등록되지 않은 조작부가 남아 파일 메뉴를 가리는 문제를 방지합니다.
+- 하단 버전 줄을 제거했습니다. 버전은 SJ-Manager에서 확인하세요. 기존 독 ID와 설정 저장 형식은 유지됩니다.
+- OBS 33 Windows x64용입니다. 방송 종료 후 OBS를 닫고 SJ-Manager에서 버전 확인 → SJ-DSK 업데이트를 진행하세요. 중복 플러그인이 설치돼 있으면 기존 독이 우선합니다. OBS 로그에서 Duplicate library 경고를 확인하세요.
+
 > SJ-DSK 1.0.8 · SunjooAn · OBS 33 Windows x64
 >
 > 방송과 녹화를 마치고 OBS를 종료한 뒤 기존 sj-downstream-keyer 폴더를 플러그인 경로 밖에 백업하세요. 압축을 풀고 obs-studio/plugins/sj-downstream-keyer 폴더를 C:\ProgramData\obs-studio\plugins 아래 기존 폴더 위치에 복사합니다. OBS 재시작 후 DSK 표시와 숨김에 서서히 사라지기 및 시간을 확인하세요. 아래의 과거 버전 기록은 이번 설치에 적용하지 않습니다.
